@@ -5,6 +5,14 @@
   const PRIMEIRO_TURNO = 1;
   const MODULO_PARIDADE = 2;
 
+  const DIFICULDADE_FACIL = 'facil';
+  const DIFICULDADE_MEDIA = 'medio';
+  const DIFICULDADE_DIFICIL = 'dificil';
+  const DIFICULDADES = Object.freeze([DIFICULDADE_FACIL, DIFICULDADE_MEDIA, DIFICULDADE_DIFICIL]);
+  const CHANCE_PERSEGUIR_FACIL = 0.5;
+  /** Quanto cada acerto pendente coberto multiplica o peso de uma posição no nível difícil. */
+  const PESO_POR_ACERTO = 20;
+
   const FASE_JOGANDO = 'jogando';
   const FASE_FIM = 'fim';
 
@@ -147,7 +155,39 @@
     if (posicoes.length === 0) {
       throw new Error('Não há posição válida para a nave ' + definicao.id);
     }
-    const escolhida = posicoes[escolherIndice(posicoes.length)];
+    return ocuparPosicao(tabuleiro, definicao, posicoes[escolherIndice(posicoes.length)]);
+  }
+
+  /**
+   * Posiciona uma nave no local escolhido pelo jogador, validando o pedido.
+   * @param {Array<Array<string>>} tabuleiro Grade do lado.
+   * @param {{id: string, nome: string, tamanho: number}} definicao Dados da nave.
+   * @param {Array<{id: string, x: number, y: number, horizontal: boolean}>} frota Posições pedidas.
+   * @returns {Object} Nave criada.
+   */
+  function posicionarNaveEscolhida(tabuleiro, definicao, frota) {
+    const pedido = frota.find(function (item) {
+      return Boolean(item) && item.id === definicao.id;
+    });
+    const valido = Boolean(pedido) &&
+      Number.isInteger(pedido.x) &&
+      Number.isInteger(pedido.y) &&
+      typeof pedido.horizontal === 'boolean' &&
+      posicaoValida(tabuleiro, pedido.x, pedido.y, definicao.tamanho, pedido.horizontal);
+    if (!valido) {
+      throw new Error('Posição inválida para a nave ' + definicao.id);
+    }
+    return ocuparPosicao(tabuleiro, definicao, pedido);
+  }
+
+  /**
+   * Marca as células de uma posição já validada e devolve a nave.
+   * @param {Array<Array<string>>} tabuleiro Grade do lado.
+   * @param {{id: string, nome: string, tamanho: number}} definicao Dados da nave.
+   * @param {{x: number, y: number, horizontal: boolean}} escolhida Posição inicial e orientação.
+   * @returns {Object} Nave criada.
+   */
+  function ocuparPosicao(tabuleiro, definicao, escolhida) {
     const celulas = [];
     for (let i = 0; i < definicao.tamanho; i += 1) {
       const x = escolhida.horizontal ? escolhida.x + i : escolhida.x;
@@ -166,13 +206,16 @@
   }
 
   /**
-   * Monta um lado com tabuleiro vazio e frota posicionada aleatoriamente.
+   * Monta um lado com tabuleiro vazio e frota posicionada.
+   * @param {Array<Object>} [frota] Posições escolhidas; sem elas, o sorteio decide.
    * @returns {{tabuleiro: Array<Array<string>>, naves: Array<Object>, navesRestantes: number}} Lado criado.
    */
-  function criarLado() {
+  function criarLado(frota) {
     const tabuleiro = criarMatriz(CELULA_AGUA);
     const naves = DEFINICAO_NAVES.map(function (definicao) {
-      return posicionarNave(tabuleiro, definicao);
+      return frota
+        ? posicionarNaveEscolhida(tabuleiro, definicao, frota)
+        : posicionarNave(tabuleiro, definicao);
     });
     return {
       tabuleiro: tabuleiro,
@@ -225,26 +268,47 @@
       vencedor: estado.vencedor,
       vezDe: estado.vezDe,
       turno: estado.turno,
+      dificuldade: estado.dificuldade,
       jogador: copiarLado(estado.jogador),
       cpu: copiarLado(estado.cpu)
     };
   }
 
   /**
-   * Inicia uma nova partida, opcionalmente com fonte aleatória própria.
-   * @param {{random?: function(): number}} [opcoes] Opções da partida.
+   * Inicia uma nova partida.
+   * @param {Object} [opcoes] Opções da partida.
+   * @param {function(): number} [opcoes.random] Fonte aleatória própria.
+   * @param {'facil'|'medio'|'dificil'} [opcoes.dificuldade] Nível da IA (padrão `medio`).
+   * @param {Array<{id: string, x: number, y: number, horizontal: boolean}>} [opcoes.frota]
+   *   Posições das naves do jogador. Uma frota inválida lança erro e mantém a partida atual.
    * @returns {Object} Estado inicial da partida.
    */
   function novoJogo(opcoes) {
     const configuracao = opcoes || {};
+    const dificuldade = DIFICULDADES.indexOf(configuracao.dificuldade) >= 0
+      ? configuracao.dificuldade
+      : DIFICULDADE_MEDIA;
+    const sorteioAnterior = sortear;
     if (typeof configuracao.random === 'function') {
       sortear = configuracao.random;
     } else {
       sortear = Math.random;
     }
+    let jogador;
+    let cpu;
+    try {
+      jogador = criarLado(Array.isArray(configuracao.frota) ? configuracao.frota : null);
+      cpu = criarLado();
+    } catch (erro) {
+      sortear = sorteioAnterior;
+      throw erro;
+    }
     memoriaIA = {
       tiros: criarMatriz(null),
-      afundadas: criarMatriz(false)
+      afundadas: criarMatriz(false),
+      tamanhosRestantes: DEFINICAO_NAVES.map(function (definicao) {
+        return definicao.tamanho;
+      })
     };
     estado = {
       tamanho: TAMANHO,
@@ -252,8 +316,9 @@
       vencedor: null,
       vezDe: LADO_JOGADOR,
       turno: PRIMEIRO_TURNO,
-      jogador: criarLado(),
-      cpu: criarLado()
+      dificuldade: dificuldade,
+      jogador: jogador,
+      cpu: cpu
     };
     return copiarEstado();
   }
@@ -584,24 +649,129 @@
   }
 
   /**
+   * Persegue um navio atingido: primeiro segue a linha, depois testa os vizinhos.
+   * @param {Array<{x: number, y: number}>} pendentes Acertos pendentes.
+   * @returns {{x: number, y: number}|null} Alvo da perseguição, se houver.
+   */
+  function escolherAlvoPerseguicao(pendentes) {
+    if (pendentes.length === 0) {
+      return null;
+    }
+    const conjunto = criarConjuntoPendentes(pendentes);
+    const extensoes = coletarExtensoesDeLinha(pendentes, conjunto);
+    if (extensoes.length > 0) {
+      return escolherAleatorio(extensoes);
+    }
+    return escolherMelhorVizinho(coletarVizinhosPendentes(pendentes, conjunto));
+  }
+
+  /**
+   * Lista as células em que a IA ainda não atirou.
+   * @returns {Array<{x: number, y: number}>} Células livres.
+   */
+  function listarCelulasLivres() {
+    const livres = [];
+    for (let y = 0; y < TAMANHO; y += 1) {
+      for (let x = 0; x < TAMANHO; x += 1) {
+        if (memoriaIA.tiros[y][x] === null) {
+          livres.push({ x: x, y: y });
+        }
+      }
+    }
+    return livres;
+  }
+
+  /**
+   * Nível fácil: tiros ao acaso, perseguindo um acerto só de vez em quando.
+   * @returns {{x: number, y: number}|null} Alvo escolhido.
+   */
+  function escolherAlvoFacil() {
+    const pendentes = listarAcertosPendentes();
+    if (pendentes.length > 0 && sortear() < CHANCE_PERSEGUIR_FACIL) {
+      const perseguido = escolherAlvoPerseguicao(pendentes);
+      if (perseguido) {
+        return perseguido;
+      }
+    }
+    const livres = listarCelulasLivres();
+    return livres.length > 0 ? escolherAleatorio(livres) : null;
+  }
+
+  /**
+   * Soma ao mapa de densidade uma posição possível de navio, se compatível com os tiros.
+   * @param {Array<Array<number>>} densidade Mapa acumulado.
+   * @param {{x: number, y: number, horizontal: boolean}} inicio Posição testada.
+   * @param {number} tamanho Comprimento do navio.
+   */
+  function acumularPosicao(densidade, inicio, tamanho) {
+    const livres = [];
+    let peso = 1;
+    for (let i = 0; i < tamanho; i += 1) {
+      const x = inicio.horizontal ? inicio.x + i : inicio.x;
+      const y = inicio.horizontal ? inicio.y : inicio.y + i;
+      if (!dentroDoTabuleiro(x, y) || memoriaIA.afundadas[y][x] ||
+          memoriaIA.tiros[y][x] === CELULA_ERRO) {
+        return;
+      }
+      if (memoriaIA.tiros[y][x] === CELULA_ACERTO) {
+        peso *= PESO_POR_ACERTO;
+      } else {
+        livres.push({ x: x, y: y });
+      }
+    }
+    livres.forEach(function (celula) {
+      densidade[celula.y][celula.x] += peso;
+    });
+  }
+
+  /**
+   * Nível difícil: atira na célula coberta pelo maior número de posições ainda possíveis.
+   * @returns {{x: number, y: number}|null} Alvo escolhido.
+   */
+  function escolherAlvoDificil() {
+    const densidade = criarMatriz(0);
+    memoriaIA.tamanhosRestantes.forEach(function (tamanho) {
+      for (let y = 0; y < TAMANHO; y += 1) {
+        for (let x = 0; x < TAMANHO; x += 1) {
+          acumularPosicao(densidade, { x: x, y: y, horizontal: true }, tamanho);
+          acumularPosicao(densidade, { x: x, y: y, horizontal: false }, tamanho);
+        }
+      }
+    });
+    let melhores = [];
+    let maior = 0;
+    listarCelulasLivres().forEach(function (celula) {
+      const valor = densidade[celula.y][celula.x];
+      if (valor > maior) {
+        maior = valor;
+        melhores = [celula];
+      } else if (valor === maior) {
+        melhores.push(celula);
+      }
+    });
+    return melhores.length > 0 ? escolherAleatorio(melhores) : null;
+  }
+
+  /**
+   * Nível médio: persegue acertos e caça com padrão de paridade.
+   * @returns {{x: number, y: number}|null} Alvo escolhido.
+   */
+  function escolherAlvoMedio() {
+    return escolherAlvoPerseguicao(listarAcertosPendentes()) || escolherAlvoCaca();
+  }
+
+  const ESTRATEGIAS = Object.freeze({
+    facil: escolherAlvoFacil,
+    medio: escolherAlvoMedio,
+    dificil: escolherAlvoDificil
+  });
+
+  /**
    * Decide o próximo tiro da CPU apenas com seu histórico e afundamentos.
    * @returns {{x: number, y: number}} Alvo escolhido.
    */
   function escolherAlvoIA() {
-    const pendentes = listarAcertosPendentes();
-    if (pendentes.length > 0) {
-      const conjunto = criarConjuntoPendentes(pendentes);
-      const extensoes = coletarExtensoesDeLinha(pendentes, conjunto);
-      if (extensoes.length > 0) {
-        return escolherAleatorio(extensoes);
-      }
-      const vizinhos = coletarVizinhosPendentes(pendentes, conjunto);
-      const melhorVizinho = escolherMelhorVizinho(vizinhos);
-      if (melhorVizinho) {
-        return melhorVizinho;
-      }
-    }
-    const alvoCaca = escolherAlvoCaca();
+    const alvoCaca = ESTRATEGIAS[estado.dificuldade]();
     if (!alvoCaca) {
       throw new Error('Não há célula disponível para a IA');
     }
@@ -618,6 +788,8 @@
     if (!dados.afundou) {
       return;
     }
+    const indice = memoriaIA.tamanhosRestantes.indexOf(dados.afundou.tamanho);
+    memoriaIA.tamanhosRestantes.splice(indice, 1);
     for (let i = 0; i < dados.afundou.celulas.length; i += 1) {
       const celula = dados.afundou.celulas[i];
       memoriaIA.afundadas[celula.y][celula.x] = true;

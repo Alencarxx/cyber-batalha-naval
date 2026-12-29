@@ -19,6 +19,15 @@
         <p class="marca__subtitulo">Localize e destrua a frota hostil antes que ela encontre a sua.</p>
       </div>
       <div class="cabecalho__acoes">
+        <button id="botao-musica" class="botao botao--fantasma botao--musica" type="button" aria-pressed="true" data-ligada="true" title="Ligar ou desligar a música de fundo" hidden>
+          <svg class="icone-musica" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+            <path d="M9 18V5l11-2v13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            <circle cx="6.5" cy="18" r="2.5" fill="currentColor"/>
+            <circle cx="17.5" cy="16" r="2.5" fill="currentColor"/>
+          </svg>
+          <span class="botao__rotulo" id="rotulo-musica">Música</span>
+          <span class="musica__estado" id="estado-musica" aria-hidden="true">ligada</span>
+        </button>
         <button id="botao-som" class="botao botao--fantasma botao--som" type="button" aria-label="Silenciar efeitos sonoros" aria-pressed="false" data-mudo="false">
           <svg class="icone-som icone-som--ligado" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
             <path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/>
@@ -45,22 +54,25 @@
           <strong class="turno__texto" id="texto-turno">Escolha uma coordenada no Radar Inimigo</strong>
         </span>
       </div>
-      <p class="faixa-status__dica">
+      <p class="faixa-status__dica" id="dica-status-preparacao" hidden>
+        Selecione uma nave e use o Meu Radar (clique ou setas e <kbd>Enter</kbd>) &middot; <kbd>R</kbd> gira a nave.
+      </p>
+      <p class="faixa-status__dica" id="dica-status-batalha">
         Colunas <strong>A&ndash;H</strong> &middot; linhas <strong>1&ndash;8</strong> &middot; use as setas do teclado para navegar e <kbd>Enter</kbd> para disparar.
       </p>
     </section>
 
     <main class="principal">
-      <div class="tabuleiros">
-        <section class="painel painel--jogador" aria-labelledby="titulo-meu-radar">
+      <div class="tabuleiros" id="tabuleiros" data-modo="batalha">
+        <section class="painel painel--jogador" id="painel-jogador" aria-labelledby="titulo-meu-radar">
           <header class="painel__cabecalho">
             <div>
               <p class="painel__etiqueta">Frota aliada</p>
               <h2 class="painel__titulo" id="titulo-meu-radar">Meu Radar</h2>
             </div>
-            <p class="contador" aria-label="Naves restantes da sua frota">
+            <p class="contador" id="contador-jogador-caixa" aria-label="Naves restantes da sua frota">
               <span class="contador__valor" id="contador-jogador">4</span><span class="contador__total" id="total-jogador">/4</span>
-              <span class="contador__rotulo">naves restantes</span>
+              <span class="contador__rotulo" id="rotulo-contador-jogador">naves restantes</span>
             </p>
           </header>
           <ul class="naves" id="naves-jogador" aria-label="Situação das suas naves"></ul>
@@ -68,15 +80,20 @@
             <div class="radar__tabuleiro" id="tabuleiro-jogador" role="group" aria-label="Meu Radar: sua frota, apenas para consulta"></div>
             <div class="radar__varredura" aria-hidden="true"></div>
           </div>
-          <ul class="legenda" aria-label="Legenda do Meu Radar">
+          <ul class="legenda" id="legenda-jogador" aria-label="Legenda do Meu Radar">
             <li class="legenda__item"><span class="legenda__marca legenda__marca--nave" aria-hidden="true"></span>Sua nave</li>
             <li class="legenda__item"><span class="legenda__marca legenda__marca--atingido" aria-hidden="true"></span>Atingida</li>
             <li class="legenda__item"><span class="legenda__marca legenda__marca--afundado" aria-hidden="true"></span>Afundada</li>
             <li class="legenda__item"><span class="legenda__marca legenda__marca--erro" aria-hidden="true"></span>Tiro na água</li>
           </ul>
+          <ul class="legenda" id="legenda-preparacao" aria-label="Legenda da preparação no Meu Radar" hidden>
+            <li class="legenda__item"><span class="legenda__marca legenda__marca--previa-valida" aria-hidden="true">&#10003;</span>Posição válida</li>
+            <li class="legenda__item"><span class="legenda__marca legenda__marca--previa-invalida" aria-hidden="true">&#10005;</span>Posição inválida</li>
+            <li class="legenda__item"><span class="legenda__marca legenda__marca--recolher" aria-hidden="true">&times;</span>Recolher nave</li>
+          </ul>
         </section>
 
-        <section class="painel painel--inimigo" aria-labelledby="titulo-radar-inimigo">
+        <section class="painel painel--inimigo" id="painel-inimigo" aria-labelledby="titulo-radar-inimigo">
           <header class="painel__cabecalho">
             <div>
               <p class="painel__etiqueta">Zona hostil</p>
@@ -99,6 +116,66 @@
             <li class="legenda__item"><span class="legenda__marca legenda__marca--afundado" aria-hidden="true"></span>Nave afundada</li>
           </ul>
         </section>
+
+        <section class="painel painel--preparacao" id="painel-preparacao" aria-labelledby="titulo-preparacao" hidden>
+          <header class="painel__cabecalho">
+            <div>
+              <p class="painel__etiqueta">Base naval</p>
+              <h2 class="painel__titulo" id="titulo-preparacao" tabindex="-1">Preparação da Frota</h2>
+            </div>
+            <p class="contador" aria-label="Naves posicionadas da sua frota">
+              <span class="contador__valor" id="contador-preparacao">4</span><span class="contador__total">/4</span>
+              <span class="contador__rotulo">posicionadas</span>
+            </p>
+          </header>
+
+          <p class="prep__ajuda" id="ajuda-preparacao">
+            Escolha uma nave e clique no Meu Radar. Clique numa nave posicionada para recolhê-la.
+          </p>
+
+          <fieldset class="dificuldade" id="grupo-dificuldade">
+            <legend class="dificuldade__legenda">Dificuldade da IA</legend>
+            <div class="dificuldade__opcoes">
+              <label class="dificuldade__opcao" for="dificuldade-facil">
+                <input type="radio" name="dificuldade" value="facil" id="dificuldade-facil">
+                <span class="dificuldade__rotulo">Fácil</span>
+              </label>
+              <label class="dificuldade__opcao" for="dificuldade-medio">
+                <input type="radio" name="dificuldade" value="medio" id="dificuldade-medio" checked>
+                <span class="dificuldade__rotulo">Médio</span>
+              </label>
+              <label class="dificuldade__opcao" for="dificuldade-dificil">
+                <input type="radio" name="dificuldade" value="dificil" id="dificuldade-dificil">
+                <span class="dificuldade__rotulo">Difícil</span>
+              </label>
+            </div>
+          </fieldset>
+
+          <p class="prep__meta">
+            Orientação: <strong id="prep-orientacao">horizontal</strong>
+            <span aria-hidden="true"> &middot; </span>
+            <span id="prep-contagem-texto">4 de 4 naves posicionadas</span>
+            <span class="prep__previa-texto" id="previa-texto"></span>
+          </p>
+
+          <ul class="lista-naves-prep" id="lista-naves-prep" aria-label="Lista de naves para posicionar"></ul>
+
+          <div class="prep__acoes">
+            <button id="botao-girar" class="botao botao--fantasma" type="button" aria-keyshortcuts="r" title="Girar nave (tecla R)">
+              Girar <kbd class="botao__kbd" aria-hidden="true">R</kbd>
+            </button>
+            <button id="botao-sortear-frota" class="botao botao--fantasma" type="button">Sortear frota</button>
+            <button id="botao-limpar-frota" class="botao botao--fantasma" type="button">Limpar</button>
+          </div>
+
+          <button id="botao-iniciar-batalha" class="botao botao--primario prep__iniciar" type="button" aria-describedby="prep-contagem-texto">
+            Iniciar batalha
+          </button>
+
+          <p class="prep__status" id="status-preparacao" role="status" aria-live="polite"></p>
+
+          <section class="placar-bloco" id="placar-preparacao" aria-label="Placar por dificuldade na preparação" data-placar-bloco></section>
+        </section>
       </div>
 
       <section class="painel painel--log" aria-labelledby="titulo-log">
@@ -120,7 +197,7 @@
 
   <div class="sobreposicao" id="sobreposicao-fim" hidden>
     <div class="modal" id="modal-fim" role="dialog" aria-modal="true" aria-labelledby="modal-titulo" aria-describedby="modal-resumo" tabindex="-1">
-      <p class="modal__selo" id="modal-selo">Missão concluída</p>
+      <p class="modal__selo" id="modal-selo">Missão cumprida</p>
       <h2 class="modal__titulo" id="modal-titulo">Vitória</h2>
       <p class="modal__resumo" id="modal-resumo"></p>
       <dl class="estatisticas">
@@ -137,6 +214,7 @@
           <dd id="stat-precisao">0%</dd>
         </div>
       </dl>
+      <section class="placar-bloco placar-bloco--modal" id="placar-modal" aria-label="Placar por dificuldade no fim da partida" data-placar-bloco></section>
       <div class="modal__acoes">
         <button id="botao-reiniciar" class="botao botao--primario" type="button">Jogar novamente</button>
         <button id="botao-fechar" class="botao botao--fantasma" type="button">Ver tabuleiro</button>
@@ -146,6 +224,8 @@
 
   <script src="engine.js"></script>
   <script src="sound.js"></script>
+  <script src="placar.js"></script>
+  <script src="preparacao.js"></script>
   <script src="ui.js"></script>
 </body>
 </html>
