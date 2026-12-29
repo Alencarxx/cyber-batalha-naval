@@ -778,7 +778,9 @@
       }
     }
     const precisao = tiros > 0 ? Math.round((acertos / tiros) * PORCENTAGEM) : 0;
-    return { turnos: estado.turno, tiros: tiros, precisao: precisao };
+    // Quando a CPU vence, o motor já contou o turno seguinte, que não chegou a ser jogado.
+    const turnos = estado.vencedor === 'cpu' ? estado.turno - 1 : estado.turno;
+    return { turnos: turnos, tiros: tiros, precisao: precisao };
   }
 
   /**
