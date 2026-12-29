@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Cyber-Batalha Naval: batalha naval neon 8x8 contra a CPU, direto no navegador.">
+  <meta name="theme-color" content="#04070f">
+  <title>Cyber-Batalha Naval</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="crt" aria-hidden="true"></div>
+
+  <div class="pagina">
+    <header class="cabecalho">
+      <div class="marca">
+        <p class="marca__sobretitulo">Protocolo Nexus // Setor 8x8</p>
+        <h1 class="marca__titulo">Cyber-Batalha Naval</h1>
+        <p class="marca__subtitulo">Localize e destrua a frota hostil antes que ela encontre a sua.</p>
+      </div>
+      <div class="cabecalho__acoes">
+        <button id="botao-som" class="botao botao--fantasma botao--som" type="button" aria-label="Silenciar efeitos sonoros" aria-pressed="false" data-mudo="false">
+          <svg class="icone-som icone-som--ligado" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+            <path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/>
+            <path d="M16 8.5a5 5 0 0 1 0 7M18.8 5.8a9 9 0 0 1 0 12.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <svg class="icone-som icone-som--mudo" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
+            <path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/>
+            <path d="M16.5 9.5l5 5m0-5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+          <span class="botao__rotulo" id="rotulo-som">Som ligado</span>
+        </button>
+        <button id="botao-nova-partida" class="botao botao--primario" type="button">
+          <span class="botao__icone" aria-hidden="true">&#8635;</span>
+          Nova Partida
+        </button>
+      </div>
+    </header>
+
+    <section class="faixa-status" aria-label="Status da partida">
+      <div class="turno turno--jogador" id="indicador-turno" role="status" aria-live="polite">
+        <span class="turno__pulso" aria-hidden="true"></span>
+        <span class="turno__bloco">
+          <span class="turno__rotulo" id="rotulo-turno">Seu turno</span>
+          <strong class="turno__texto" id="texto-turno">Escolha uma coordenada no Radar Inimigo</strong>
+        </span>
+      </div>
+      <p class="faixa-status__dica">
+        Colunas <strong>A&ndash;H</strong> &middot; linhas <strong>1&ndash;8</strong> &middot; use as setas do teclado para navegar e <kbd>Enter</kbd> para disparar.
+      </p>
+    </section>
+
+    <main class="principal">
+      <div class="tabuleiros">
+        <section class="painel painel--jogador" aria-labelledby="titulo-meu-radar">
+          <header class="painel__cabecalho">
+            <div>
+              <p class="painel__etiqueta">Frota aliada</p>
+              <h2 class="painel__titulo" id="titulo-meu-radar">Meu Radar</h2>
+            </div>
+            <p class="contador" aria-label="Naves restantes da sua frota">
+              <span class="contador__valor" id="contador-jogador">4</span><span class="contador__total" id="total-jogador">/4</span>
+              <span class="contador__rotulo">naves restantes</span>
+            </p>
+          </header>
+          <ul class="naves" id="naves-jogador" aria-label="Situação das suas naves"></ul>
+          <div class="radar" id="radar-jogador">
+            <div class="radar__tabuleiro" id="tabuleiro-jogador" role="group" aria-label="Meu Radar: sua frota, apenas para consulta"></div>
+            <div class="radar__varredura" aria-hidden="true"></div>
+          </div>
+          <ul class="legenda" aria-label="Legenda do Meu Radar">
+            <li class="legenda__item"><span class="legenda__marca legenda__marca--nave" aria-hidden="true"></span>Sua nave</li>
+            <li class="legenda__item"><span class="legenda__marca legenda__marca--atingido" aria-hidden="true"></span>Atingida</li>
+            <li class="legenda__item"><span class="legenda__marca legenda__marca--afundado" aria-hidden="true"></span>Afundada</li>
+            <li class="legenda__item"><span class="legenda__marca legenda__marca--erro" aria-hidden="true"></span>Tiro na água</li>
+          </ul>
+        </section>
+
+        <section class="painel painel--inimigo" aria-labelledby="titulo-radar-inimigo">
+          <header class="painel__cabecalho">
+            <div>
+              <p class="painel__etiqueta">Zona hostil</p>
+              <h2 class="painel__titulo" id="titulo-radar-inimigo">Radar Inimigo</h2>
+            </div>
+            <p class="contador" aria-label="Naves restantes da frota inimiga">
+              <span class="contador__valor" id="contador-inimigo">4</span><span class="contador__total" id="total-inimigo">/4</span>
+              <span class="contador__rotulo">naves restantes</span>
+            </p>
+          </header>
+          <ul class="naves" id="naves-inimigo" aria-label="Situação das naves inimigas"></ul>
+          <div class="radar" id="radar-inimigo">
+            <div class="radar__tabuleiro" id="tabuleiro-inimigo" role="group" aria-label="Radar Inimigo: escolha uma coordenada para disparar"></div>
+            <div class="radar__varredura" aria-hidden="true"></div>
+          </div>
+          <ul class="legenda" aria-label="Legenda do Radar Inimigo">
+            <li class="legenda__item"><span class="legenda__marca legenda__marca--desconhecido" aria-hidden="true"></span>Não explorado</li>
+            <li class="legenda__item"><span class="legenda__marca legenda__marca--erro" aria-hidden="true"></span>Água</li>
+            <li class="legenda__item"><span class="legenda__marca legenda__marca--acerto" aria-hidden="true"></span>Acerto</li>
+            <li class="legenda__item"><span class="legenda__marca legenda__marca--afundado" aria-hidden="true"></span>Nave afundada</li>
+          </ul>
+        </section>
+      </div>
+
+      <section class="painel painel--log" aria-labelledby="titulo-log">
+        <header class="painel__cabecalho painel__cabecalho--log">
+          <div>
+            <p class="painel__etiqueta">Telemetria</p>
+            <h2 class="painel__titulo painel__titulo--menor" id="titulo-log">Log de Combate</h2>
+          </div>
+          <span class="log__badge" aria-hidden="true">ao vivo</span>
+        </header>
+        <ol class="log" id="log-combate" role="log" aria-live="polite" aria-relevant="additions" aria-label="Mensagens do log de combate" tabindex="0"></ol>
+      </section>
+    </main>
+
+    <footer class="rodape">
+      <p>Cyber-Batalha Naval &middot; jogo offline, sem dependências externas.</p>
+    </footer>
+  </div>
+
+  <div class="sobreposicao" id="sobreposicao-fim" hidden>
+    <div class="modal" id="modal-fim" role="dialog" aria-modal="true" aria-labelledby="modal-titulo" aria-describedby="modal-resumo" tabindex="-1">
+      <p class="modal__selo" id="modal-selo">Missão concluída</p>
+      <h2 class="modal__titulo" id="modal-titulo">Vitória</h2>
+      <p class="modal__resumo" id="modal-resumo"></p>
+      <dl class="estatisticas">
+        <div class="estatisticas__item">
+          <dt>Turnos</dt>
+          <dd id="stat-turnos">0</dd>
+        </div>
+        <div class="estatisticas__item">
+          <dt>Tiros</dt>
+          <dd id="stat-tiros">0</dd>
+        </div>
+        <div class="estatisticas__item">
+          <dt>Precisão</dt>
+          <dd id="stat-precisao">0%</dd>
+        </div>
+      </dl>
+      <div class="modal__acoes">
+        <button id="botao-reiniciar" class="botao botao--primario" type="button">Jogar novamente</button>
+        <button id="botao-fechar" class="botao botao--fantasma" type="button">Ver tabuleiro</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="engine.js"></script>
+  <script src="sound.js"></script>
+  <script src="ui.js"></script>
+</body>
+</html>
