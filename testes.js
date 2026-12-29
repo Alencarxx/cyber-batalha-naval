@@ -21,6 +21,11 @@
     Object.freeze({ id: 'n4', nome: 'Drone Íon', tamanho: 2 })
   ]);
 
+  const PARTIDAS_DIFICULDADE = 200;
+  const FROTA_MANUAL = Object.freeze(FROTA_ESPERADA.map(function (nave, indice) {
+    return Object.freeze({ id: nave.id, x: 0, y: indice * 2, horizontal: true });
+  }));
+
   let erroCarregamento = null;
 
   /**
@@ -285,6 +290,40 @@
       });
     });
     return celulas;
+  }
+
+  /**
+   * Joga uma partida até a CPU vencer, com o jogador adiando ao máximo a própria vitória.
+   * @param {'facil'|'medio'|'dificil'} dificuldade Nível da IA.
+   * @param {number} semente Semente da partida.
+   * @returns {number} Tiros usados pela IA.
+   */
+  function tirosDaIA(dificuldade, semente) {
+    const motor = exigirEngine();
+    const inicial = motor.novoJogo({ random: criarGerador(semente), dificuldade: dificuldade });
+    const agua = [];
+    const navios = [];
+    inicial.cpu.tabuleiro.forEach(function (linha, y) {
+      linha.forEach(function (celula, x) {
+        (celula === 'agua' ? agua : navios).push({ x: x, y: y });
+      });
+    });
+    const fila = agua.concat(navios);
+    const vistos = new Set();
+    for (let i = 0; i < fila.length; i += 1) {
+      afirmar(motor.atirarJogador(fila[i].x, fila[i].y).ok, 'tiro do jogador aceito');
+      if (motor.obterEstado().fase === 'fim') {
+        break;
+      }
+      const tiro = motor.turnoIA();
+      afirmar(tiro.ok, 'turno da IA aceito');
+      afirmar(!vistos.has(tiro.x + ',' + tiro.y), 'IA repetiu célula no nível ' + dificuldade);
+      vistos.add(tiro.x + ',' + tiro.y);
+      if (tiro.fim) {
+        break;
+      }
+    }
+    return vistos.size;
   }
 
   /**
@@ -1008,6 +1047,65 @@
       }
     }
     afirmar(consultouIA, 'opcoes.random deve ser consultado pela IA durante a partida');
+  });
+
+  teste('dificuldade padrão é médio e valores desconhecidos caem no padrão', function () {
+    const motor = exigirEngine();
+    afirmarIgual(motor.novoJogo().dificuldade, 'medio', 'padrão');
+    afirmarIgual(motor.novoJogo({ dificuldade: 'impossivel' }).dificuldade, 'medio', 'desconhecida');
+    afirmarIgual(motor.novoJogo({ dificuldade: 'dificil' }).dificuldade, 'dificil', 'difícil');
+  });
+
+  teste('cada dificuldade vence sem repetir célula', function () {
+    ['facil', 'medio', 'dificil'].forEach(function (dificuldade) {
+      tirosDaIA(dificuldade, SEMENTE_PADRAO);
+    });
+  });
+
+  teste('níveis mais altos precisam de menos tiros em média', function () {
+    const media = function (dificuldade) {
+      let total = 0;
+      for (let i = 0; i < PARTIDAS_DIFICULDADE; i += 1) {
+        total += tirosDaIA(dificuldade, i + 1);
+      }
+      return total / PARTIDAS_DIFICULDADE;
+    };
+    const facil = media('facil');
+    const medio = media('medio');
+    const dificil = media('dificil');
+    afirmar(facil > medio + 5, 'fácil (' + facil + ') deve ser bem pior que médio (' + medio + ')');
+    afirmar(dificil < medio, 'difícil (' + dificil + ') deve superar médio (' + medio + ')');
+  });
+
+  teste('frota escolhida pelo jogador é respeitada', function () {
+    const motor = exigirEngine();
+    const estado = motor.novoJogo({ frota: FROTA_MANUAL });
+    estado.jogador.naves.forEach(function (nave, indice) {
+      afirmarIgualProfundo(nave.celulas[0], { x: 0, y: indice * 2 }, 'origem de ' + nave.id);
+      afirmarIgual(nave.celulas.length, nave.tamanho, 'tamanho de ' + nave.id);
+    });
+  });
+
+  teste('frota inválida é recusada sem alterar a partida', function () {
+    const motor = exigirEngine();
+    iniciarPartida(motor);
+    const antes = motor.obterEstado();
+    const invalidas = [
+      FROTA_MANUAL.slice(1),
+      FROTA_MANUAL.map(function (item) { return { id: item.id, x: 0, y: 0, horizontal: true }; }),
+      FROTA_MANUAL.map(function (item) { return { id: item.id, x: 7, y: item.y, horizontal: true }; }),
+      FROTA_MANUAL.map(function (item) { return { id: item.id, x: 0.5, y: item.y, horizontal: true }; })
+    ];
+    invalidas.forEach(function (frota) {
+      let lancou = false;
+      try {
+        motor.novoJogo({ frota: frota });
+      } catch (erro) {
+        lancou = true;
+      }
+      afirmar(lancou, 'deveria recusar ' + JSON.stringify(frota));
+      afirmarIgualProfundo(motor.obterEstado(), antes, 'estado preservado');
+    });
   });
 
   teste('novoJogo funciona sem opcoes.random usando o padrão', function () {

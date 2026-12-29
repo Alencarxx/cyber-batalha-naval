@@ -90,3 +90,52 @@ acertos pendentes de navios encostados; nunca repete célula.
 ## Ordem dos scripts em `index.html`
 
 `engine.js`, `sound.js`, `ui.js`.
+
+## Versão 2: dificuldade, posicionamento, placar e música
+
+Vale sobre o texto acima quando houver diferença. Os 4 métodos da engine não mudam.
+
+### Engine (já implementada)
+
+`novoJogo({ random?, dificuldade?, frota? })`
+
+- `dificuldade`: `'facil' | 'medio' | 'dificil'` (padrão `'medio'`); aparece em `estado.dificuldade`.
+- `frota`: posições das naves do jogador, uma por id:
+  `[{ id: 'n1', x, y, horizontal }, ...]`, onde `(x, y)` é a célula mais à esquerda/acima.
+  Frota incompleta, fora do tabuleiro ou sobreposta **lança Error** e mantém a partida atual.
+
+### `preparacao.js` -> `window.GamePreparacao` (modelo puro, sem DOM)
+
+Posicionamento das naves antes da partida (escolher nave, girar, clicar para posicionar, remover,
+sortear, limpar, iniciar). O formato interno é decisão do dono; a saída deve ser a `frota` acima.
+
+### `placar.js` -> `window.GamePlacar` (sem DOM)
+
+```js
+obter(dificuldade)                    // -> { vitorias, derrotas, melhor }  (melhor = menor nº de tiros numa vitória, ou null)
+registrar(dificuldade, venceu, tiros) // -> o mesmo objeto, atualizado
+zerar()                               // zera todas as dificuldades
+```
+
+Persistido em `localStorage` (chave com prefixo `cyber-batalha-naval:`). Se o armazenamento faltar,
+falhar ou tiver dado corrompido, funciona em memória sem lançar erro. Devolve sempre cópias.
+Funciona também no Node (mesmo padrão de `root` da engine).
+
+### `sound.js` -> `window.GameSound` (acréscimos)
+
+```js
+alternarMusica()    // -> boolean (ligada após a troca)
+musicaEstaLigada()  // -> boolean
+```
+
+Música de fundo sintetizada em loop (sem arquivos). Ligada por padrão, mas só começa após
+`desbloquear()` (gesto do usuário). Preferência persistida. O mudo geral também a silencia.
+
+### Donos dos arquivos na versão 2
+
+| Branch | Arquivos (só estes) |
+| --- | --- |
+| placar-musica | `placar.js`, `sound.js`, `testes-placar.js` |
+| interface-v2 | `preparacao.js`, `ui.js`, `index.html`, `style.css` |
+
+Ordem dos scripts: `engine.js`, `sound.js`, `placar.js`, `preparacao.js`, `ui.js`.
